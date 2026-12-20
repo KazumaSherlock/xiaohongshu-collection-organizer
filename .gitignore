@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+runtime.txt
+*.json
+*.csv
+*.mp4
+*.mp3
+*.wav
+*.png
+_assets/
+archive/

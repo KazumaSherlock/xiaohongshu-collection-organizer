@@ -1,0 +1,5 @@
+faster-whisper>=1.1,<2
+av>=13
+numpy>=1.23
+Pillow>=10
+socksio>=1.0

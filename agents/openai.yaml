@@ -1,0 +1,4 @@
+interface:
+  display_name: "小红书收藏整理 2.0"
+  short_description: "优先整理评论与作者回复，结合视频文字稿和关键帧生成 Obsidian 笔记"
+  default_prompt: "用 $xiaohongshu-collection-organizer 整理小红书收藏，重点提炼评论区，并把文字稿归档到 Obsidian。"

@@ -1,4 +1,5 @@
 """Offline Xiaohongshu collection exporter. Python 3.9+, standard library."""
+from discussion import enrich, render
 import argparse
 import csv
 import hashlib
@@ -69,7 +70,8 @@ def main():
         for k in ("folder", "tags"):
             values = (old.get(k, "") + "、" + item[k]).split("、")
             item[k] = "、".join(dict.fromkeys(v for v in values if v))
-        db[key] = {k: v or old.get(k, "") for k, v in item.items()}
+        db[key] = enrich(old, row, args.source.resolve().parent, root / '_assets')
+        db[key].update({k: v or old.get(k, "") for k, v in item.items()})
         if not db[key]["category"]:
             text = db[key]["title"] + clean(row.get("text") or row.get("正文"))
             db[key]["category"] = next((c for c, pat in RULES.items() if re.search(pat, text, re.I)), "")
@@ -81,13 +83,13 @@ def main():
     last = None
     with (dest / "收藏.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
-        writer.writerow(LABELS)
+        writer.writerow(LABELS + ["已存评论数", "评论精华", "稿件类型", "附件数"])
         for key, record in sorted(db.items(), key=lambda x: (x[1]["category"], x[1]["title"])):
             r = record.copy()
             r["category"] = r["category"] or "待整理"
             r["title"] = r["title"] or "未命名 " + key[:6]
             r["status"] = r["status"] or ("已整理" if r["summary"] else "待补充")
-            writer.writerow([safe(r[k]) for k in FIELDS])
+            writer.writerow([safe(r[k]) for k in FIELDS] + [len(r.get("comments", [])), safe(clean(r.get("insights"))), safe(clean(r.get("transcript_type"))), len(r.get("assets", []))])
             if last != r["category"]:
                 last = r["category"]
                 index.extend(["", "## " + md(last), ""])
@@ -95,8 +97,16 @@ def main():
             index.append("- [{}]({}) · {}".format(md(r["title"]), name, md(r["status"])))
             lines = ["# " + md(r["title"]), "[查看原笔记](" + r["url"] + ")"]
             lines.extend("**" + label + "**　" + md(r[k]) for k, label in zip(FIELDS[1:-1], LABELS[1:-1]) if r[k])
+            lines.extend(render(r, md, dest))
             (dest / name).write_text("\n\n".join(lines) + "\n", encoding="utf8")
     (dest / "索引.md").write_text("\n".join(index) + "\n", encoding="utf8")
+    for field, title in (("actions", "待实践"), ("value", "价值评估"), ("insights", "评论精华")):
+        entries = ["# " + title]
+        for key, record in db.items():
+            if record.get(field):
+                entries.append("## [[notes/" + key + "|" + md(record.get("title") or key) + "]]")
+                entries.extend(("- [ ] " if field == "actions" else "> ") + md(x) for x in record[field].splitlines())
+        (dest / (title + ".md")).write_text("\n".join(entries), encoding="utf8")
     tmp = dest / "library.tmp"
     tmp.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf8")
     tmp.replace(state)
